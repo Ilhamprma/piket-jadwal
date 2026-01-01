@@ -1,9 +1,9 @@
 // =======================
-// Jadwal Piket - app.js
+// Jadwal Piket - app.js (multi petugas per hari)
 // =======================
 
 const DAYS = ["Senin","Selasa","Rabu","Kamis","Jumat","Sabtu","Minggu"];
-const STORAGE_KEY = "jadwal_piket_v1";
+const STORAGE_KEY = "jadwal_piket_v2";
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -15,6 +15,7 @@ const elPeopleHint = $("#peopleHint");
 const elFormSetSchedule = $("#formSetSchedule");
 const elDaySelect = $("#daySelect");
 const elPersonSelect = $("#personSelect");
+const elCountSelect = $("#countSelect");
 const elScheduleHint = $("#scheduleHint");
 
 const elScheduleTableBody = $("#scheduleTableBody");
@@ -26,7 +27,7 @@ const elBtnAuto = $("#btnAuto");
 // ---- State ----
 let state = {
   people: [],
-  schedule: {} // { "Senin": "Nama", ... }
+  schedule: {} // { "Senin": ["A","B"], ... } max 4
 };
 
 // ---- Storage helpers ----
@@ -58,6 +59,15 @@ function normalizeName(name) {
   return name.trim().replace(/\s+/g, " ");
 }
 
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
 function renderDayOptions() {
   elDaySelect.innerHTML = DAYS.map(d => `<option value="${d}">${d}</option>`).join("");
 }
@@ -68,14 +78,14 @@ function renderPeopleOptions() {
     elPersonSelect.disabled = true;
   } else {
     elPersonSelect.disabled = false;
-    elPersonSelect.innerHTML = `<option value="">-- Pilih petugas --</option>` +
+    elPersonSelect.innerHTML =
+      `<option value="">-- Pilih petugas --</option>` +
       state.people.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
   }
 }
 
 function renderPeopleList() {
   elPeopleList.innerHTML = "";
-
   elPeopleHint.style.display = state.people.length === 0 ? "block" : "none";
 
   state.people.forEach((name, idx) => {
@@ -100,7 +110,10 @@ function renderScheduleTable() {
   elScheduleTableBody.innerHTML = "";
 
   DAYS.forEach(day => {
-    const assigned = state.schedule[day] || "";
+    const assignedArr = Array.isArray(state.schedule[day]) ? state.schedule[day] : [];
+    const assignedText = assignedArr.length
+      ? assignedArr.map(n => `<span class="pill">${escapeHtml(n)}</span>`).join(" ")
+      : `<span class="badge">Belum diisi</span>`;
 
     const tr = document.createElement("tr");
 
@@ -108,7 +121,7 @@ function renderScheduleTable() {
     tdDay.textContent = day;
 
     const tdPerson = document.createElement("td");
-    tdPerson.innerHTML = assigned ? `<strong>${escapeHtml(assigned)}</strong>` : `<span class="badge">Belum diisi</span>`;
+    tdPerson.innerHTML = assignedText;
 
     const tdActions = document.createElement("td");
     tdActions.className = "right";
@@ -118,19 +131,19 @@ function renderScheduleTable() {
 
     const btnEdit = document.createElement("button");
     btnEdit.className = "btn";
-    btnEdit.textContent = "Edit";
+    btnEdit.textContent = "Tambah Petugas";
     btnEdit.disabled = state.people.length === 0;
     btnEdit.addEventListener("click", () => {
       elDaySelect.value = day;
-      elPersonSelect.value = assigned || "";
+      elPersonSelect.value = "";
       elPersonSelect.focus();
-      setStatus(`Mode edit: ${day}`);
+      setStatus(`Tambah petugas untuk: ${day}`);
     });
 
     const btnClear = document.createElement("button");
     btnClear.className = "btn btn-danger";
-    btnClear.textContent = "Hapus Jadwal";
-    btnClear.disabled = !assigned;
+    btnClear.textContent = "Hapus Semua";
+    btnClear.disabled = assignedArr.length === 0;
     btnClear.addEventListener("click", () => clearScheduleForDay(day));
 
     wrap.appendChild(btnEdit);
@@ -145,7 +158,14 @@ function renderScheduleTable() {
 
   elScheduleHint.textContent = state.people.length === 0
     ? "Tambahkan petugas dulu, baru bisa isi jadwal."
-    : "Pilih hari & petugas, lalu simpan.";
+    : "Pilih hari, pilih petugas, lalu simpan (2–4 per hari).";
+}
+
+function renderAll() {
+  renderDayOptions();
+  renderPeopleOptions();
+  renderPeopleList();
+  renderScheduleTable();
 }
 
 // ---- Actions ----
@@ -153,7 +173,6 @@ function addPerson(nameRaw) {
   const name = normalizeName(nameRaw);
   if (!name) return setStatus("Nama tidak boleh kosong.");
 
-  // Cek duplikat (case-insensitive)
   const exists = state.people.some(p => p.toLowerCase() === name.toLowerCase());
   if (exists) return setStatus("Nama itu sudah ada di daftar.");
 
@@ -164,28 +183,19 @@ function addPerson(nameRaw) {
 }
 
 function deletePerson(name) {
-  // Hapus orang dari list
   state.people = state.people.filter(p => p !== name);
 
   // Hapus dari schedule jika dipakai
   for (const day of DAYS) {
-    if (state.schedule[day] === name) delete state.schedule[day];
+    const arr = Array.isArray(state.schedule[day]) ? state.schedule[day] : [];
+    const filtered = arr.filter(n => n !== name);
+    if (filtered.length === 0) delete state.schedule[day];
+    else state.schedule[day] = filtered;
   }
 
   saveState();
   renderAll();
-  setStatus(`Petugas dihapus: ${name} (jadwal terkait dibersihkan)`);
-}
-
-function setSchedule(day, person) {
-  if (!day) return setStatus("Hari belum dipilih.");
-  if (!person) return setStatus("Petugas belum dipilih.");
-  if (!state.people.includes(person)) return setStatus("Petugas tidak valid.");
-
-  state.schedule[day] = person;
-  saveState();
-  renderAll();
-  setStatus(`Jadwal disimpan: ${day} = ${person}`);
+  setStatus(`Petugas dihapus: ${name}`);
 }
 
 function clearScheduleForDay(day) {
@@ -195,21 +205,69 @@ function clearScheduleForDay(day) {
   setStatus(`Jadwal untuk ${day} dihapus.`);
 }
 
-function autoGenerate() {
-  if (state.people.length === 0) return setStatus("Tidak bisa auto-generate: belum ada petugas.");
+// Simpan jadwal: minimal 2, maksimal 4 petugas per hari.
+// Logika: setiap klik Simpan = menambahkan 1 petugas ke hari itu.
+// Kalau sudah mencapai target jumlah (countSelect), akan dicegah.
+function addScheduleMember(day, person, targetCount) {
+  if (!day) return setStatus("Hari belum dipilih.");
+  if (!person) return setStatus("Petugas belum dipilih.");
+  if (!state.people.includes(person)) return setStatus("Petugas tidak valid.");
 
-  // Rotasi sederhana: urut people, isi hari 1..7
+  const count = Number(targetCount || 2);
+  if (![2,3,4].includes(count)) return setStatus("Jumlah petugas harus 2–4.");
+
+  const current = Array.isArray(state.schedule[day]) ? state.schedule[day] : [];
+
+  // Cegah duplikat
+  if (current.includes(person)) return setStatus(`${person} sudah ada di ${day}.`);
+
+  // Maks 4
+  if (current.length >= 4) return setStatus(`Maksimal 4 petugas untuk ${day}.`);
+
+  // Biar minimal 2 itu tercapai: user tinggal menambah sampai >=2.
+  // Kita juga batasi sesuai pilihan countSelect.
+  if (current.length >= count) {
+    return setStatus(`Target ${count} petugas untuk ${day} sudah terpenuhi.`);
+  }
+
+  const updated = [...current, person];
+  state.schedule[day] = updated;
+
+  saveState();
+  renderAll();
+
+  if (updated.length < 2) {
+    setStatus(`Ditambahkan: ${person}. Tambah lagi sampai minimal 2 petugas untuk ${day}.`);
+  } else if (updated.length < count) {
+    setStatus(`Ditambahkan: ${person}. Tambah ${count - updated.length} lagi untuk ${day}.`);
+  } else {
+    setStatus(`Jadwal ${day} lengkap (${count} petugas).`);
+  }
+}
+
+function autoGenerate() {
+  if (state.people.length < 2) return setStatus("Auto-generate butuh minimal 2 petugas di daftar.");
+
+  // Default auto: 2 petugas per hari (bisa kamu ubah jadi 3/4)
+  const perDay = 2;
+
   const people = [...state.people];
   const newSchedule = {};
 
-  for (let i = 0; i < DAYS.length; i++) {
-    newSchedule[DAYS[i]] = people[i % people.length];
+  let idx = 0;
+  for (const day of DAYS) {
+    const arr = [];
+    for (let j = 0; j < perDay; j++) {
+      arr.push(people[idx % people.length]);
+      idx++;
+    }
+    newSchedule[day] = arr;
   }
 
   state.schedule = newSchedule;
   saveState();
   renderAll();
-  setStatus("Jadwal berhasil di-generate otomatis (rotasi).");
+  setStatus(`Jadwal auto-generate selesai (${perDay} petugas per hari).`);
 }
 
 function resetAll() {
@@ -217,24 +275,6 @@ function resetAll() {
   state = { people: [], schedule: {} };
   renderAll();
   setStatus("Semua data di-reset.");
-}
-
-// ---- Render all ----
-function renderAll() {
-  renderDayOptions();
-  renderPeopleOptions();
-  renderPeopleList();
-  renderScheduleTable();
-}
-
-// ---- Utilities ----
-function escapeHtml(str) {
-  return String(str)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#039;");
 }
 
 // ---- Event listeners ----
@@ -249,7 +289,8 @@ elFormSetSchedule.addEventListener("submit", (e) => {
   e.preventDefault();
   const day = elDaySelect.value;
   const person = elPersonSelect.value;
-  setSchedule(day, person);
+  const count = elCountSelect ? elCountSelect.value : "2";
+  addScheduleMember(day, person, count);
 });
 
 elBtnAuto.addEventListener("click", autoGenerate);
@@ -258,4 +299,4 @@ elBtnReset.addEventListener("click", resetAll);
 // ---- Init ----
 loadState();
 renderAll();
-setStatus("Aplikasi siap. Tambahkan petugas, lalu isi jadwal.");
+setStatus("Aplikasi siap. Tambahkan petugas, lalu isi jadwal (2–4 per hari).");
