@@ -10,8 +10,8 @@
   <div class="container">
     <header class="header">
       <div>
-        <h1>Jadwal Piket</h1>
-        <p class="sub">Aplikasi sederhana (tanpa backend) — data tersimpan di browser.</p>
+        <h1>Tambah dan cek jadwal piket mu!</h1>
+        <p class="sub">Tolong isi data dibawah</p>
       </div>
       <div class="header-actions">
         <button id="btnAuto" class="btn">Auto-generate</button>
@@ -45,6 +45,14 @@
           <label class="label">Petugas</label>
           <select id="personSelect"></select>
 
+          <label class="label">Jumlah petugas 
+            (2–4)</label>
+            <select id="countSelect">
+            <option value="2">2</option>
+            <option value="3">3</option>
+            <option value="4">4</option>
+            </select>
+
           <button class="btn btn-primary" type="submit">Simpan Jadwal</button>
           <div class="hint" id="scheduleHint">Pilih hari & petugas, lalu simpan.</div>
         </form>
@@ -76,4 +84,5 @@
   <script src="app.js"></script>
 </body>
 </html>
+
 
