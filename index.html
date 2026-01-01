@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jadwal Piket</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <h1>Jadwal Piket</h1>
+        <p class="sub">Aplikasi sederhana (tanpa backend) — data tersimpan di browser.</p>
+      </div>
+      <div class="header-actions">
+        <button id="btnAuto" class="btn">Auto-generate</button>
+        <button id="btnReset" class="btn btn-danger">Reset</button>
+      </div>
+    </header>
+
+    <main class="grid">
+      <!-- Kartu: Kelola Petugas -->
+      <section class="card">
+        <h2>Kelola Petugas</h2>
+
+        <form id="formAddPerson" class="row">
+          <input id="personName" type="text" placeholder="Nama petugas (contoh: Zola)" autocomplete="off" />
+          <button class="btn btn-primary" type="submit">Tambah</button>
+        </form>
+
+        <div class="hint" id="peopleHint">Belum ada petugas. Tambahkan dulu ya.</div>
+
+        <ul id="peopleList" class="list"></ul>
+      </section>
+
+      <!-- Kartu: Atur Jadwal -->
+      <section class="card">
+        <h2>Atur Jadwal</h2>
+
+        <form id="formSetSchedule" class="stack">
+          <label class="label">Hari</label>
+          <select id="daySelect"></select>
+
+          <label class="label">Petugas</label>
+          <select id="personSelect"></select>
+
+          <button class="btn btn-primary" type="submit">Simpan Jadwal</button>
+          <div class="hint" id="scheduleHint">Pilih hari & petugas, lalu simpan.</div>
+        </form>
+      </section>
+
+      <!-- Kartu: Tabel Jadwal -->
+      <section class="card card-full">
+        <h2>Jadwal Mingguan</h2>
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Hari</th>
+                <th>Petugas</th>
+                <th class="right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="scheduleTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span id="statusText">Siap.</span>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
+
